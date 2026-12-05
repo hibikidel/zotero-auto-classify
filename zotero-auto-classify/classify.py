@@ -216,14 +216,22 @@ def ask_gemini(api_key: str, model: str, prompt: str, schema: dict) -> dict:
                              "responseSchema": schema, "temperature": 0.2},
     }
     url = GEMINI_API.format(model=model)
-    for attempt in range(2):
+    rate_retries, busy_retries = 0, 0
+    while True:
         r = requests.post(url, json=body, headers={"x-goog-api-key": api_key}, timeout=120)
         if r.status_code == 429:
-            if attempt == 0:
+            if rate_retries == 0:
+                rate_retries += 1
                 print("  Gemini の回数制限。60秒待って再試行…")
                 time.sleep(60)
                 continue
             raise QuotaExhausted(r.text[:300])
+        if r.status_code in (500, 503) and busy_retries < 3:
+            busy_retries += 1
+            wait = 20 * busy_retries
+            print(f"  Gemini が混雑中({r.status_code})。{wait}秒待って再試行({busy_retries}/3)…")
+            time.sleep(wait)
+            continue
         if not r.ok:
             raise RuntimeError(f"Gemini エラー {r.status_code}: {r.text[:500]}")
         data = r.json()
