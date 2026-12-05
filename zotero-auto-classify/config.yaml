@@ -1,0 +1,74 @@
+# ===== Zotero 自動分類の設定 =====
+# ここを書き換えれば、コードを触らずに挙動を変えられます。
+
+# Gemini のモデル名。"gemini-flash-latest" は最新の Flash を指す別名なので、
+# モデルの世代交代で止まりにくい。動かなくなったら AI Studio でモデル名を確認して書き換える。
+model: gemini-flash-latest
+
+# 1回の実行で処理する最大件数(無料枠を食い切らないための上限)
+max_items_per_run: 60
+
+# AI への依頼の間隔(秒)。無料枠の「1分あたり回数」を超えないための待ち時間
+seconds_between_requests: 7
+
+# ---- コレクション(無ければ自動で作る) ----
+collections:
+  weevil: "01_ゾウムシ"
+  teachers: "02_先生の論文"
+  fields_parent: "03_分野"
+  fields:            # 03_分野 の下に作るサブコレクション
+    - "生物・生態"
+    - "地学"
+    - "物質循環"
+  # 04_レポート使用 は手動なのでスクリプトは触らない
+
+# ---- 承認済みタグ(AI はまずここから選ぶ) ----
+# Zotero 上で "_候補/xxx" を "xxx" に名前変更したタグも、自動で承認済み扱いになる。
+tags:
+  - 炭素循環
+  - 窒素循環
+  - 土壌
+  - 森林
+  - 根系
+  - 植食性昆虫
+  - アリ・シロアリ
+  - 地下水生物
+  - 安定同位体
+  - 化学合成
+  - 食物網
+  - 堆積・地形
+  - 津波・災害
+  - 古気候
+  - 微生物
+  - レビュー
+  - メタ解析
+  - 実験
+  - 野外調査
+
+candidate_prefix: "_候補/"
+max_new_tags_per_item: 2
+
+# ---- ゾウムシ判定(AI の判定に加えて、このキーワードがあれば必ず入れる) ----
+weevil_keywords:
+  - weevil
+  - curculionidae
+  - curculionoidea
+  - scolytinae
+  - platypodinae
+  - bark beetle
+  - ambrosia beetle
+  - ゾウムシ
+  - キクイムシ
+
+# ---- 先生の論文(著者名で照合) ----
+# family / given はローマ字、kanji は漢字(姓, 名)。ローマ字が違っていたら直す。
+teachers:
+  - {family: Park,       given: Ho-Dong, kanji: [朴, 虎東]}
+  - {family: Kunito,     given: Takashi, kanji: [國頭, 恭]}
+  - {family: Makita,     given: Naoki,   kanji: [牧田, 直樹]}
+  - {family: Murakoshi,  given: Naomi,   kanji: [村越, 直美]}
+  - {family: Iwata,      given: Hiroki,  kanji: [岩田, 拓記]}
+  - {family: Sakakibara, given: Koichi,  kanji: [榊原, 厚一]}
+
+# 連絡先メール(OpenAlex/Crossref に要旨を問い合わせるときのマナー。空でも動く)
+contact_email: ""
