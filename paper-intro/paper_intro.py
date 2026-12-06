@@ -40,6 +40,10 @@ class QuotaError(Exception):
     pass
 
 
+class GeminiUnavailable(Exception):
+    """混雑やタイムアウトで、再試行してもGeminiから返事がなかった。"""
+
+
 # ---------------------------------------------------------------- state
 
 def load_state() -> dict:
@@ -333,12 +337,21 @@ def gemini_json(prompt: str) -> dict:
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
     }
     for i in range(4):
-        r = requests.post(url, params={"key": key}, json=body, timeout=120)
+        try:
+            r = requests.post(url, params={"key": key}, json=body, timeout=90)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            print(f"Geminiの応答なし({i + 1}回目): {e}", file=sys.stderr)
+            if i < 3:
+                time.sleep(20 * (i + 1))
+                continue
+            raise GeminiUnavailable("応答がありませんでした") from e
         if r.status_code == 429:
             raise QuotaError("Gemini無料枠の上限")
-        if r.status_code in (500, 503) and i < 3:
-            time.sleep(15 * (i + 1))
-            continue
+        if r.status_code in (500, 502, 503, 504):
+            if i < 3:
+                time.sleep(20 * (i + 1))
+                continue
+            raise GeminiUnavailable(f"混雑しています({r.status_code})")
         r.raise_for_status()
         text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
         text = re.sub(r"^```(?:json)?|```$", "", text.strip()).strip()
@@ -346,7 +359,7 @@ def gemini_json(prompt: str) -> dict:
         if isinstance(data, list):
             data = data[0]
         return data
-    raise RuntimeError("Geminiが応答しませんでした")
+    raise GeminiUnavailable("応答がありませんでした")
 
 
 # ---------------------------------------------------------------- 復習
@@ -594,8 +607,8 @@ def process_commands(state: dict) -> None:
         if not m.get("author", {}).get("bot") and not m.get("webhook_id") and text.startswith("!"):
             try:
                 r = handle_command(text, sl)
-            except QuotaError:
-                replies.append("⏸ 英語に直すためのGeminiが上限なので、この続きは次の配信のときに処理します。")
+            except (QuotaError, GeminiUnavailable):
+                replies.append("⏸ 英語に直すためのGeminiが使えなかったので、この続きは次の配信のときに処理します。")
                 break
             except Exception as e:  # 1つの失敗で全体を止めない
                 r = f"⚠️ 「{text[:40]}」を処理できませんでした({e})"
@@ -648,6 +661,13 @@ def main() -> int:
             "上限は毎日17時ごろ(日本時間)にリセットされます。"
             + ("すぐ読みたいときは、それ以降にActionsの「論文紹介」を手動で実行してください。" if PROFILE == "hibiki" else "")
             + "記録は進めていないので、次の回は今回と同じ枠から始まります。"
+        )})
+        return 0
+    except GeminiUnavailable as e:
+        print(f"Geminiが使えなかったため、今回はスキップします: {e}", file=sys.stderr)
+        discord_post({"content": (
+            "⏸ 論文紹介: Geminiが混雑していて返事がなかったため、今回はお休みします。"
+            "記録は進めていないので、次の回は今回と同じ枠から始まります。"
         )})
         return 0
 
