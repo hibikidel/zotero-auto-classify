@@ -1,0 +1,50 @@
+# 論文紹介の設定。ここを書き換えれば動きが変わる。
+
+gemini_model: gemini-flash-latest
+
+# 先生の論文を探すときの所属機関(OpenAlexでの英語名)
+institution: Shinshu University
+
+# 先生。en はOpenAlexで検索する名前。
+# 照合を間違えたら、Discordに届いた確認メッセージの著者ID(A から始まる)を
+# openalex_id に書けば、その人に固定される。
+teachers:
+  - { ja: 朴 虎東, en: Ho-Dong Park }
+  - { ja: 國頭 恭, en: Takashi Kunito }
+  - { ja: 牧田 直樹, en: Naoki Makita }
+  - { ja: 村越 直美, en: Naomi Murakoshi }
+  - { ja: 岩田 拓記, en: Hiroki Iwata }
+  - { ja: 榊原 厚一, en: Koichi Sakakibara }
+  # 例: - { ja: 牧田 直樹, en: Naoki Makita, openalex_id: A1234567890 }
+
+# 紹介枠を回す順番。1回の配信で1本、この順に回る。
+#   teacher = 先生の論文 / weevil = ゾウムシ / related = 先生の論文に関連する論文 / field = 分野の面白い論文
+rotation: [teacher, weevil, related, field]
+
+labels:
+  teacher: 先生の論文
+  weevil: ゾウムシ
+  related: 先生の論文の関連論文
+  field: 分野の面白い論文
+
+# 「分野の面白い論文」を探すキーワード(英語)。毎回ランダムに1つ選ぶ。
+field_keywords:
+  物質循環: [biogeochemistry, nitrogen cycling, soil carbon, stable isotope ecology, dissolved organic matter]
+  生態: [fine root, litter decomposition, forest ecosystem, eddy covariance]
+  陸水・地学: [lake eutrophication, cyanobacterial bloom, groundwater recharge, sediment transport, snowmelt hydrology]
+  生物: [soil microbial community, microbial ecology]
+
+# ゾウムシ上科全体(キクイムシ・ナガキクイムシを含む)
+weevil_query: weevil OR weevils OR Curculionidae OR Curculionoidea OR Scolytinae OR Platypodinae OR Scolytidae
+
+# 「面白い論文」の目安: 被引用数の下限と、対象にする出版年
+min_citations: { field: 100, weevil: 20 }
+from_year: { field: 2005, weevil: 1990 }
+
+# 復習: 紹介から何日後に復習問題を出すか(3回出したら卒業)
+review_intervals_days: [3, 14, 45]
+reviews_per_post: 1
+
+# 紹介した論文をZoteroのこのコレクションに入れる(なければ自動で作る)
+add_to_zotero: true
+zotero_collection: 05_紹介
