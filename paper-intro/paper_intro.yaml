@@ -27,6 +27,13 @@ labels:
   related: 先生の論文の関連論文
   field: 分野の面白い論文
 
+# 枠ごとの絵文字と、Discordの埋め込みの左の線の色(16進数)
+styles:
+  teacher: { emoji: "🌱", color: "3B7A57" }
+  weevil:  { emoji: "🪲", color: "8B5A2B" }
+  related: { emoji: "🔗", color: "4A6FA5" }
+  field:   { emoji: "🔬", color: "7B5EA7" }
+
 # 「分野の面白い論文」を探すキーワード(英語)。毎回ランダムに1つ選ぶ。
 field_keywords:
   物質循環: [biogeochemistry, nitrogen cycling, soil carbon, stable isotope ecology, dissolved organic matter]

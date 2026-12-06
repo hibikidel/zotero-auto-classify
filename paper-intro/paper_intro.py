@@ -259,10 +259,12 @@ PROMPT = """あなたは環境科学を学ぶ日本の大学生向けに論文�
 
 出力は次のキーを持つJSONオブジェクトのみ:
 - title_ja: 自然な日本語タイトル(60字以内)
-- purpose: 目的(1文、60字以内)
-- method: 方法(1文、60字以内)
-- result: 結果(1文、80字以内)
-- why_interesting: この論文のどこが面白いか、学部生が興味を持てる切り口で(1文、80字以内)
+- catch: 内容をひとことで表すキャッチコピー(30字以内、かぎかっこ不要)
+- keywords: 内容を表す日本語キーワード3つの配列(各10字以内)
+- purpose: 目的。読みやすい区切りで1〜2行に分けた文字列の配列(各行25字程度)
+- method: 方法。同じく1〜3行の配列
+- result: 結果。同じく1〜3行の配列
+- why_interesting: この論文のどこが面白いか、学部生が興味を持てる切り口で。同じく1〜3行の配列
 - quiz_q: 数日後に内容を思い出すための復習問題(主な結果や仕組みを問う。1問、50字以内)
 - quiz_a: その答え(40字以内)
 
@@ -322,21 +324,39 @@ def authors_short(a: list[str]) -> str:
     return ", ".join(a[:3]) + (" ほか" if len(a) > 3 else "")
 
 
+def lines(v) -> str:
+    """Geminiが配列で返しても文字列で返しても、1行ずつ改行した文字列にする。"""
+    if isinstance(v, list):
+        return "\n".join(str(x).strip() for x in v if str(x).strip())
+    return str(v or "").strip()
+
+
 def build_message(no: int, cat: str, p: dict, g: dict, reviews: list[dict]) -> dict:
-    meta = " / ".join(x for x in [authors_short(p["authors"]), f"{p['venue']} ({p['year']})" if p["venue"] else str(p["year"] or "")] if x)
-    desc = (
-        f"*{p['title']}*\n{meta}\n\n"
-        f"**目的** {g['purpose']}\n"
-        f"**方法** {g['method']}\n"
-        f"**結果** {g['result']}\n"
-        f"**ここが面白い** {g['why_interesting']}\n\n"
-        f"{'DOI: ' + p['doi'] if p['doi'] else p['url']}"
-    )
+    style = CFG.get("styles", {}).get(cat, {})
+    emoji = style.get("emoji", "📄")
+    color = int(str(style.get("color", "3B7A57")).lstrip("#"), 16)
+    meta = []
+    if p["authors"]:
+        meta.append(f"👤 {authors_short(p['authors'])}")
+    if p["venue"] or p["year"]:
+        meta.append(f"📖 {p['venue']} ({p['year']})" if p["venue"] else f"📖 {p['year']}")
+    parts = [f"*{p['title']}*", "  ".join(meta), ""]
+    if g.get("catch"):
+        parts += ["💬 **ひとことで**", f"「{lines(g['catch'])}」", ""]
+    for head, key in [("目的", "purpose"), ("方法", "method"), ("結果", "result"), ("ここが面白い", "why_interesting")]:
+        if g.get(key):
+            parts += [f"**＜{head}＞**", lines(g[key]), ""]
+    kws = g.get("keywords") or []
+    if isinstance(kws, str):
+        kws = re.split(r"[、,\s]+", kws)
+    if kws:
+        parts.append("🏷 " + " ".join("#" + re.sub(r"\s+", "", k) for k in kws[:3] if k))
+    parts.append(f"🔗 DOI: {p['doi']}" if p["doi"] else f"🔗 {p['url']}")
     embeds = [{
-        "title": g["title_ja"][:256],
+        "title": f"{emoji} {g['title_ja']}"[:256],
         "url": p["url"],
-        "description": desc[:4000],
-        "color": 0x3B7A57,
+        "description": "\n".join(parts)[:4000],
+        "color": color,
         "footer": {"text": f"#{no} {CFG['labels'][cat]}|{p.get('note', '')}"[:2000]},
     }]
     for r in reviews:
@@ -347,7 +367,7 @@ def build_message(no: int, cat: str, p: dict, g: dict, reviews: list[dict]) -> d
             "description": f"{r['title_ja']}\n\n**Q.** {r['quiz_q']}\n**A.** ||{r['quiz_a']}||",
             "color": 0xC9A227,
         })
-    return {"content": f"📚 論文紹介 #{no}|{CFG['labels'][cat]}", "embeds": embeds}
+    return {"content": f"📚 論文紹介 #{no}|{CFG['labels'][cat]} {emoji}", "embeds": embeds}
 
 
 def discord_post(payload: dict) -> None:
