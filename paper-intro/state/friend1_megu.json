@@ -1,0 +1,19 @@
+{
+ "post_count": 1,
+ "sent": [
+  {
+   "no": 1,
+   "id": "W2139949188",
+   "doi": "10.1371/journal.pone.0142555",
+   "url": "https://doi.org/10.1371/journal.pone.0142555",
+   "category": "keywords",
+   "title": "Generation of Gradients on a Microfluidic Device: Toward a High-Throughput Investigation of Spermatozoa Chemotaxis",
+   "title_ja": "精子走化性のハイスループット研究に向けたマイクロ流体デバイスによる濃度勾配の生成",
+   "quiz_q": "プロゲステロンの100 pMと1 mMの勾配のうち、精子の運動性が大幅に向上したのはどちら？",
+   "quiz_a": "1 mMのグループ",
+   "sent_at": "2026-12-06T17:06:20.942492+09:00",
+   "reviews": []
+  }
+ ],
+ "authors": {}
+}
