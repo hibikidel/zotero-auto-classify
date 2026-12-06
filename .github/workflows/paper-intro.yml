@@ -2,9 +2,15 @@ name: 論文紹介
 
 on:
   schedule:
-    - cron: "37 22 * * 0,3"   # 月曜・木曜 7:37(日本時間)
+    - cron: "37 22 * * 0,3"   # 響: 月曜・木曜 7:37(日本時間)
+    - cron: "7 23 * * 0,3"    # friend1: 月曜・木曜 8:07(日本時間)
   workflow_dispatch:
     inputs:
+      profile:
+        description: "誰の分を実行するか"
+        type: choice
+        options: [hibiki, friend1]
+        default: hibiki
       dry_run:
         description: "Discordに送らず、内容だけログで確認する"
         type: boolean
@@ -13,7 +19,7 @@ on:
 permissions:
   contents: write   # 紹介履歴(state.json)を書き戻すため
 
-concurrency: paper-intro
+concurrency: paper-intro   # 同時に動かさない(履歴の書き戻しがぶつからないように)
 
 jobs:
   intro:
@@ -39,6 +45,8 @@ jobs:
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL_FRIEND1: ${{ secrets.DISCORD_WEBHOOK_URL_FRIEND1 }}
+          PROFILE: ${{ inputs.profile || (github.event.schedule == '7 23 * * 0,3' && 'friend1' || 'hibiki') }}
           ZOTERO_USER_ID: ${{ secrets.ZOTERO_USER_ID }}
           ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
@@ -48,5 +56,5 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add "${{ steps.dir.outputs.dir }}/state.json"
+          git add "${{ steps.dir.outputs.dir }}/state"
           git diff --cached --quiet || (git commit -m "論文紹介: 履歴を更新" && git pull --rebase && git push)
