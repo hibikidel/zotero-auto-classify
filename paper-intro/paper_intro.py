@@ -1,11 +1,13 @@
 """論文紹介: OpenAlexから論文を1本選び、Geminiで日本語の紹介文を作ってDiscordに送る。
 
-- 紹介枠は paper_intro.yaml の rotation の順に回る
-- 過去に紹介した論文は state.json に記録し、二度は出さない
+- 人ごとの設定は profiles/<名前>.yaml(どれを使うかは環境変数 PROFILE、既定は hibiki)
+- 紹介枠は設定の rotation の順に回る(枠の中身は slots に書く)
+- 過去に紹介した論文は state/<名前>.json に記録し、二度は出さない
 - 紹介済みの論文から復習問題を出す(3日後・14日後・45日後)
 - 紹介した論文はZoteroの専用コレクションに入れる(翌朝の自動分類で要約・タグが付く)
 
-環境変数: OPENALEX_API_KEY / GEMINI_API_KEY / DISCORD_WEBHOOK_URL / ZOTERO_USER_ID / ZOTERO_API_KEY
+環境変数: PROFILE / OPENALEX_API_KEY / GEMINI_API_KEY / ZOTERO_USER_ID / ZOTERO_API_KEY
+         と、設定の webhook_env に書いた名前のDiscord Webhook URL
 DRY_RUN=1 なら送信・Zotero登録・履歴保存をせず、内容を表示するだけ。
 """
 from __future__ import annotations
@@ -23,8 +25,11 @@ import requests
 import yaml
 
 HERE = Path(__file__).resolve().parent
-CFG = yaml.safe_load((HERE / "paper_intro.yaml").read_text(encoding="utf-8"))
-STATE_PATH = HERE / "state.json"
+PROFILE = os.environ.get("PROFILE") or "hibiki"
+if not re.fullmatch(r"[a-z0-9_-]+", PROFILE):
+    sys.exit(f"PROFILE の名前が不正です: {PROFILE}")
+CFG = yaml.safe_load((HERE / "profiles" / f"{PROFILE}.yaml").read_text(encoding="utf-8"))
+STATE_PATH = HERE / "state" / f"{PROFILE}.json"
 JST = dt.timezone(dt.timedelta(hours=9))
 DRY_RUN = os.environ.get("DRY_RUN", "") not in ("", "0", "false")
 
@@ -49,6 +54,7 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
+    STATE_PATH.parent.mkdir(exist_ok=True)
     STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
@@ -140,9 +146,11 @@ def institution_id(state: dict) -> str | None:
 
 def resolve_teachers(state: dict, notices: list[str]) -> list[dict]:
     """先生ごとにOpenAlexの著者IDを決める。新しく照合できた人はDiscordで確認できるよう通知に積む。"""
+    if not CFG.get("teachers"):
+        return []
     inst = institution_id(state)
     out = []
-    for t in CFG["teachers"]:
+    for t in CFG.get("teachers") or []:
         en = t["en"]
         if t.get("openalex_id"):
             out.append({**t, "aid": t["openalex_id"]})
@@ -168,7 +176,7 @@ def resolve_teachers(state: dict, notices: list[str]) -> list[dict]:
         state["authors"][en] = aid
         notices.append(
             f"🔎 {t['ja']} → {found['display_name']}(論文{found.get('works_count', '?')}件) "
-            f"<https://openalex.org/{aid}> 違ったら paper_intro.yaml の openalex_id で直してください。"
+            f"<https://openalex.org/{aid}> 違ったら profiles/{PROFILE}.yaml の openalex_id で直してください。"
         )
         out.append({**t, "aid": aid})
     return out
@@ -182,7 +190,11 @@ def teacher_works(teacher: dict) -> list[dict]:
     }).get("results", [])
 
 
-def pick_teacher(state, teachers, seen):
+def slot(cat: str) -> dict:
+    return (CFG.get("slots") or {}).get(cat, {})
+
+
+def pick_teacher(state, teachers, seen, sl):
     for t in random.sample(teachers, len(teachers)):
         c = fresh(teacher_works(t), seen)
         if c:
@@ -192,7 +204,9 @@ def pick_teacher(state, teachers, seen):
     return None
 
 
-def pick_related(state, teachers, seen):
+def pick_related(state, teachers, seen, sl):
+    if sl.get("source") == "history":
+        return related_from_history(state, seen)
     for t in random.sample(teachers, len(teachers)):
         base = teacher_works(t)
         random.shuffle(base)
@@ -212,6 +226,30 @@ def pick_related(state, teachers, seen):
     return None
 
 
+def related_from_history(state, seen):
+    """これまでに紹介した論文から、OpenAlexの「関連論文」をたどって1本選ぶ。"""
+    base = list(state["sent"])
+    random.shuffle(base)
+    for b in base[:5]:
+        try:
+            w = oa_get(f"/works/{b['id']}")
+        except requests.HTTPError:
+            continue
+        rel = list(w.get("related_works") or [])
+        random.shuffle(rel)
+        for wid in rel[:8]:
+            try:
+                r = oa_get(f"/works/{short_id(wid)}")
+            except requests.HTTPError:
+                continue
+            c = fresh([r], seen)
+            if c:
+                p = c[0]
+                p["note"] = f"#{b['no']}「{b.get('title_ja', b['title'])[:40]}」の関連論文"
+                return p
+    return None
+
+
 def search_sample(query: str, min_cit: int, from_year: int, seen) -> list[dict]:
     res = oa_get("/works", {
         "filter": ",".join([
@@ -228,11 +266,11 @@ def search_sample(query: str, min_cit: int, from_year: int, seen) -> list[dict]:
     return fresh(res, seen)
 
 
-def pick_field(state, teachers, seen):
-    pairs = [(area, kw) for area, kws in CFG["field_keywords"].items() for kw in kws]
+def pick_field(state, teachers, seen, sl):
+    pairs = [(area, kw) for area, kws in sl["keywords"].items() for kw in kws]
     random.shuffle(pairs)
     for area, kw in pairs[:4]:
-        c = search_sample(kw, CFG["min_citations"]["field"], CFG["from_year"]["field"], seen)
+        c = search_sample(kw, sl.get("min_citations", 50), sl.get("from_year", 2005), seen)
         if c:
             p = max(random.sample(c, min(5, len(c))), key=lambda x: x["cited_by"])
             p["note"] = f"{area}の論文(キーワード: {kw}、被引用{p['cited_by']}回)"
@@ -240,21 +278,21 @@ def pick_field(state, teachers, seen):
     return None
 
 
-def pick_weevil(state, teachers, seen):
-    c = search_sample(CFG["weevil_query"], CFG["min_citations"]["weevil"], CFG["from_year"]["weevil"], seen)
+def pick_query(state, teachers, seen, sl):
+    c = search_sample(sl["query"], sl.get("min_citations", 20), sl.get("from_year", 1990), seen)
     if not c:
         return None
     p = random.choice(c)
-    p["note"] = f"ゾウムシ上科の論文(被引用{p['cited_by']}回)"
+    p["note"] = f"{sl.get('note', sl.get('label', ''))}(被引用{p['cited_by']}回)"
     return p
 
 
-PICKERS = {"teacher": pick_teacher, "related": pick_related, "field": pick_field, "weevil": pick_weevil}
+PICKERS = {"authors": pick_teacher, "related": pick_related, "keywords": pick_field, "query": pick_query}
 
 
 # ---------------------------------------------------------------- Gemini
 
-PROMPT = """あなたは環境科学を学ぶ日本の大学生向けに論文を紹介するアシスタントです。
+PROMPT = """あなたは{reader}日本の大学生向けに論文を紹介するアシスタントです。
 次の論文を、タイトルと要旨だけを根拠に日本語で紹介してください。要旨に書かれていないことは書かないでください。
 
 出力は次のキーを持つJSONオブジェクトのみ:
@@ -279,7 +317,7 @@ def gemini(paper: dict) -> dict:
     model = CFG.get("gemini_model", "gemini-flash-latest")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {
-        "contents": [{"parts": [{"text": PROMPT.format(**{**paper, "abstract": paper["abstract"][:6000]})}]}],
+        "contents": [{"parts": [{"text": PROMPT.format(**{**paper, "abstract": paper["abstract"][:6000], "reader": CFG.get("reader", "")})}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
     }
     for i in range(4):
@@ -332,7 +370,7 @@ def lines(v) -> str:
 
 
 def build_message(no: int, cat: str, p: dict, g: dict, reviews: list[dict]) -> dict:
-    style = CFG.get("styles", {}).get(cat, {})
+    style = slot(cat)
     emoji = style.get("emoji", "📄")
     color = int(str(style.get("color", "3B7A57")).lstrip("#"), 16)
     meta = []
@@ -357,7 +395,7 @@ def build_message(no: int, cat: str, p: dict, g: dict, reviews: list[dict]) -> d
         "url": p["url"],
         "description": "\n".join(parts)[:4000],
         "color": color,
-        "footer": {"text": f"#{no} {CFG['labels'][cat]}|{p.get('note', '')}"[:2000]},
+        "footer": {"text": f"#{no} {slot(cat).get('label', cat)}|{p.get('note', '')}"[:2000]},
     }]
     for r in reviews:
         days = (now() - dt.datetime.fromisoformat(r["sent_at"])).days
@@ -367,14 +405,14 @@ def build_message(no: int, cat: str, p: dict, g: dict, reviews: list[dict]) -> d
             "description": f"{r['title_ja']}\n\n**Q.** {r['quiz_q']}\n**A.** ||{r['quiz_a']}||",
             "color": 0xC9A227,
         })
-    return {"content": f"📚 論文紹介 #{no}|{CFG['labels'][cat]} {emoji}", "embeds": embeds}
+    return {"content": f"📚 論文紹介 #{no}|{slot(cat).get('label', cat)} {emoji}", "embeds": embeds}
 
 
 def discord_post(payload: dict) -> None:
     if DRY_RUN:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return
-    r = requests.post(os.environ["DISCORD_WEBHOOK_URL"], json=payload, timeout=30)
+    r = requests.post(os.environ[CFG.get("webhook_env", "DISCORD_WEBHOOK_URL")], json=payload, timeout=30)
     r.raise_for_status()
 
 
@@ -451,10 +489,12 @@ def main() -> int:
     paper, cat = None, None
     for k in range(len(rotation)):
         c = rotation[(start + k) % len(rotation)]
-        if c in ("teacher", "related") and not teachers:
+        sl = slot(c)
+        needs_teachers = sl.get("type") == "authors" or (sl.get("type") == "related" and sl.get("source") != "history")
+        if needs_teachers and not teachers:
             continue
         try:
-            paper = PICKERS[c](state, teachers, seen)
+            paper = PICKERS[sl["type"]](state, teachers, seen, sl)
         except requests.HTTPError as e:
             print(f"[{c}] OpenAlexエラー: {e}", file=sys.stderr)
             paper = None
@@ -473,8 +513,8 @@ def main() -> int:
         discord_post({"content": (
             "⏸ 論文紹介: Geminiの無料枠の上限に達したため、今回はお休みします。\n"
             "上限は毎日17時ごろ(日本時間)にリセットされます。"
-            "すぐ読みたいときは、それ以降にActionsの「論文紹介」を手動で実行してください。"
-            "記録は進めていないので、次の回は今回と同じ枠から始まります。"
+            + ("すぐ読みたいときは、それ以降にActionsの「論文紹介」を手動で実行してください。" if PROFILE == "hibiki" else "")
+            + "記録は進めていないので、次の回は今回と同じ枠から始まります。"
         )})
         return 0
 

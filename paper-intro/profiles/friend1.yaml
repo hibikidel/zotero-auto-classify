@@ -1,0 +1,41 @@
+# 論文紹介の設定(友達1)。ここを書き換えれば動きが変わる。
+
+# 紹介文の想定読者(「〜日本の大学生向けに」の前に入る)
+reader: 医療用センサー・検査デバイスを学ぶ
+# 送り先のDiscord Webhook URLを入れたGitHub Secretの名前
+webhook_env: DISCORD_WEBHOOK_URL_FRIEND1
+
+gemini_model: gemini-flash-latest
+
+# 紹介枠を回す順番。キーワード2回につき関連論文1回。
+rotation: [keywords, keywords, related]
+
+slots:
+  keywords:
+    type: keywords
+    label: キーワードの論文
+    emoji: "🔬"
+    color: "2F6FB0"
+    min_citations: 30
+    from_year: 2012
+    keywords:
+      バイオセンサー: [biosensor]
+      マイクロ流体デバイス: [microfluidic device]
+      POCT: [point-of-care testing]
+      リキッドバイオプシー: [liquid biopsy]
+      非侵襲センシング: [non-invasive sensing]
+      ガスセンサ: [gas sensor breath analysis]
+      ウェアラブル検査デバイス: [wearable sensor health monitoring]
+  related:
+    type: related
+    source: history   # 過去に紹介した論文の関連論文(最初はまだないので、キーワード枠が代わりに出る)
+    label: 関連論文
+    emoji: "🔗"
+    color: "4A6FA5"
+
+# 復習: 紹介から何日後に復習問題を出すか(3回出したら卒業)
+review_intervals_days: [3, 14, 45]
+reviews_per_post: 1
+
+# Zoteroは使わない
+add_to_zotero: false
