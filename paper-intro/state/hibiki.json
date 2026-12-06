@@ -1,5 +1,5 @@
 {
- "post_count": 1,
+ "post_count": 2,
  "sent": [
   {
    "no": 1,
@@ -12,6 +12,20 @@
    "quiz_q": "土壌深度によって比根長と窒素濃度の両方が有意に変化したのはどちらの樹種の極細根か？",
    "quiz_a": "コナラ（Quercus serrata）",
    "sent_at": "2026-12-06T12:33:59.035279+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  },
+  {
+   "no": 2,
+   "id": "W2178837529",
+   "doi": "10.1603/0022-0493-93.4.1237",
+   "url": "https://doi.org/10.1603/0022-0493-93.4.1237",
+   "category": "weevil",
+   "title": "Effect of Mango Weevil (Coleoptera: Curculionidae) Damage on Mango Seed Viability in Hawaii",
+   "title_ja": "ハワイにおけるマンゴーゾウムシの被害が種子の生存力に及ぼす影響",
+   "quiz_q": "子葉を最大何％切除した人工損傷実験で、発芽率に対照区との有意差が出なかったか？",
+   "quiz_a": "75%",
+   "sent_at": "2026-12-06T17:03:44.628125+09:00",
    "reviews": [],
    "zotero": "Zoteroに登録"
   }
