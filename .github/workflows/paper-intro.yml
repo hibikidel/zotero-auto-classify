@@ -3,13 +3,13 @@ name: 論文紹介
 on:
   schedule:
     - cron: "37 22 * * 0,3"   # 響: 月曜・木曜 7:37(日本時間)
-    - cron: "7 23 * * 0,3"    # friend1: 月曜・木曜 8:07(日本時間)
+    - cron: "7 23 * * 0,3"    # friend1_megu: 月曜・木曜 8:07(日本時間)
   workflow_dispatch:
     inputs:
       profile:
         description: "誰の分を実行するか"
         type: choice
-        options: [hibiki, friend1]
+        options: [hibiki, friend1_megu]
         default: hibiki
       dry_run:
         description: "Discordに送らず、内容だけログで確認する"
@@ -46,7 +46,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL_FRIEND1: ${{ secrets.DISCORD_WEBHOOK_URL_FRIEND1 }}
-          PROFILE: ${{ inputs.profile || (github.event.schedule == '7 23 * * 0,3' && 'friend1' || 'hibiki') }}
+          PROFILE: ${{ inputs.profile || (github.event.schedule == '7 23 * * 0,3' && 'friend1_megu' || 'hibiki') }}
           ZOTERO_USER_ID: ${{ secrets.ZOTERO_USER_ID }}
           ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
