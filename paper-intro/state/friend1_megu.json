@@ -1,5 +1,5 @@
 {
- "post_count": 3,
+ "post_count": 4,
  "sent": [
   {
    "no": 1,
@@ -39,8 +39,21 @@
    "quiz_a": "10の-3乗から10の-5乗の希釈度。",
    "sent_at": "2026-12-06T17:40:30.496437+09:00",
    "reviews": []
+  },
+  {
+   "no": 4,
+   "id": "W2794972024",
+   "doi": "10.1021/acsami.8b01050",
+   "url": "https://doi.org/10.1021/acsami.8b01050",
+   "category": "keywords",
+   "title": "Capacitive Pressure Sensor with High Sensitivity and Fast Response to Dynamic Interaction Based on Graphene and Porous Nylon Networks",
+   "title_ja": "グラフェンと多孔質ナイロン網による高感度・高速静電容量型圧力センサ",
+   "quiz_q": "本センサが水滴の形態変化を捉えることを可能にした応答速度は何ミリ秒未満か？",
+   "quiz_a": "20ミリ秒（ms）未満",
+   "sent_at": "2026-12-06T17:42:47.866486+09:00",
+   "reviews": []
   }
  ],
  "authors": {},
- "last_command_id": "1579052885541519513"
+ "last_command_id": "1579055077383999709"
 }
