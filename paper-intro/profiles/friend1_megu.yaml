@@ -18,20 +18,18 @@ slots:
     color: "2F6FB0"
     min_citations: 30
     from_year: 2012
-    keywords:
-      バイオセンサー: [biosensor]
-      マイクロ流体デバイス: [microfluidic device]
-      POCT: [point-of-care testing]
-      リキッドバイオプシー: [liquid biopsy]
-      非侵襲センシング: [non-invasive sensing]
-      ガスセンサ: [gas sensor breath analysis]
-      ウェアラブル検査デバイス: [wearable sensor health monitoring]
+    # キーワードは下のファイルにある(Discordの !キーワード追加 / !キーワード削除 で書き換わる)
+    keywords_file: keywords/friend1_megu.yaml
   related:
     type: related
     source: history   # 過去に紹介した論文の関連論文(最初はまだないので、キーワード枠が代わりに出る)
     label: 関連論文
     emoji: "🔗"
     color: "4A6FA5"
+
+# Discordのチャンネルでキーワードを変えられるようにする(配信のときに反映)
+commands:
+  keywords_slot: keywords
 
 # 復習: 紹介から何日後に復習問題を出すか(3回出したら卒業)
 review_intervals_days: [3, 14, 45]
