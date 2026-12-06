@@ -470,6 +470,12 @@ def main() -> int:
         g = gemini(paper)
     except QuotaError:
         print("Gemini無料枠の上限に達したため、今回はスキップします", file=sys.stderr)
+        discord_post({"content": (
+            "⏸ 論文紹介: Geminiの無料枠の上限に達したため、今回はお休みします。\n"
+            "上限は毎日17時ごろ(日本時間)にリセットされます。"
+            "すぐ読みたいときは、それ以降にActionsの「論文紹介」を手動で実行してください。"
+            "記録は進めていないので、次の回は今回と同じ枠から始まります。"
+        )})
         return 0
 
     no = state["post_count"] + 1
