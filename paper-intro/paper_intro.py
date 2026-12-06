@@ -266,8 +266,16 @@ def search_sample(query: str, min_cit: int, from_year: int, seen) -> list[dict]:
     return fresh(res, seen)
 
 
+def keywords_of(sl: dict) -> dict:
+    """枠のキーワード。keywords_file があればそのファイルから読む(Discordのコマンドで書き換わる)。"""
+    if sl.get("keywords_file"):
+        f = HERE / sl["keywords_file"]
+        return (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.exists() else {}
+    return sl.get("keywords") or {}
+
+
 def pick_field(state, teachers, seen, sl):
-    pairs = [(area, kw) for area, kws in sl["keywords"].items() for kw in kws]
+    pairs = [(area, kw) for area, kws in keywords_of(sl).items() for kw in (kws or [])]
     random.shuffle(pairs)
     for area, kw in pairs[:4]:
         c = search_sample(kw, sl.get("min_citations", 50), sl.get("from_year", 2005), seen)
@@ -313,11 +321,15 @@ PROMPT = """あなたは{reader}日本の大学生向けに論文を紹介する
 
 
 def gemini(paper: dict) -> dict:
+    return gemini_json(PROMPT.format(**{**paper, "abstract": paper["abstract"][:6000], "reader": CFG.get("reader", "")}))
+
+
+def gemini_json(prompt: str) -> dict:
     key = os.environ["GEMINI_API_KEY"]
     model = CFG.get("gemini_model", "gemini-flash-latest")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {
-        "contents": [{"parts": [{"text": PROMPT.format(**{**paper, "abstract": paper["abstract"][:6000], "reader": CFG.get("reader", "")})}]}],
+        "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
     }
     for i in range(4):
@@ -476,10 +488,131 @@ def add_to_zotero(p: dict) -> str:
     return "Zoteroに登録"
 
 
+# ---------------------------------------------------------------- Discordのコマンド
+
+HELP = (
+    "📝 キーワードのコマンド(反映と返事は次の配信のとき)\n"
+    "`!キーワード一覧` 今のキーワードを見る\n"
+    "`!キーワード追加 汗センサー` 追加する(「、」で区切れば複数まとめて)\n"
+    "`!キーワード削除 ガスセンサ` 削除する(一覧の日本語名か英語で指定)"
+)
+
+TRANSLATE_PROMPT = """次の研究キーワードを、論文データベース(OpenAlex)で英語論文を検索するための英語の検索語に直してください。
+2〜4語程度の、論文のタイトルや要旨によく出る言い方にしてください。略語は一般的なら残してかまいません。
+出力は {{"en": "..."}} の形のJSONのみ。
+
+キーワード: {word}
+"""
+
+
+def bot_get(path: str, params: dict | None = None):
+    r = requests.get("https://discord.com/api/v10" + path, params=params, timeout=30,
+                     headers={"Authorization": f"Bot {os.environ['DISCORD_BOT_TOKEN']}"})
+    r.raise_for_status()
+    return r.json()
+
+
+def command_slot() -> dict | None:
+    name = (CFG.get("commands") or {}).get("keywords_slot")
+    sl = slot(name) if name else {}
+    return sl if sl.get("keywords_file") else None
+
+
+def save_keywords(sl: dict, kw: dict) -> None:
+    if DRY_RUN:
+        return
+    f = HERE / sl["keywords_file"]
+    f.parent.mkdir(exist_ok=True)
+    head = "# Discordの !キーワード追加 / !キーワード削除 で書き換わるファイル。手で直してもよい。\n# 日本語名: [英語の検索語]\n"
+    f.write_text(head + yaml.safe_dump(kw, allow_unicode=True, sort_keys=False, default_flow_style=None), encoding="utf-8")
+
+
+def to_search_term(word: str) -> str:
+    if word.isascii():
+        return word
+    data = gemini_json(TRANSLATE_PROMPT.format(word=word))
+    en = str(data.get("en", "")).strip()
+    if not en:
+        raise RuntimeError("英語に直せませんでした")
+    return en
+
+
+def handle_command(text: str, sl: dict) -> str | None:
+    if text in ("!ヘルプ", "!help", "!キーワード"):
+        return HELP
+    m = re.match(r"^!キーワード(一覧|追加|削除)\s*(.*)$", text, re.S)
+    if not m:
+        return HELP if text.startswith("!キーワード") else None
+    op, arg = m.group(1), m.group(2).strip()
+    kw = keywords_of(sl)
+    if op == "一覧":
+        rows = [f"・{k}({', '.join(v or [])})" for k, v in kw.items()]
+        return "📋 今のキーワード\n" + ("\n".join(rows) if rows else "(なし)")
+    words = [w.strip() for w in re.split(r"[、,，/／\n]+", arg) if w.strip()]
+    if not words:
+        return f"⚠️ `!キーワード{op} ○○` のように、キーワードも書いてください。"
+    out = []
+    for w in words:
+        if op == "追加":
+            if w in kw:
+                out.append(f"・{w} はもう入っています")
+                continue
+            en = to_search_term(w)
+            kw[w] = [en]
+            out.append(f"✅ 追加:{w}({en})")
+        else:
+            hit = next((k for k, v in kw.items() if k == w or w.lower() in [x.lower() for x in (v or [])]), None)
+            if not hit:
+                out.append(f"・{w} は見つかりませんでした(`!キーワード一覧` で確認できます)")
+            elif len(kw) <= 1:
+                out.append(f"・{w} は最後の1つなので消せません。先に別のキーワードを追加してください")
+            else:
+                del kw[hit]
+                out.append(f"🗑 削除:{hit}")
+    save_keywords(sl, kw)
+    return "\n".join(out)
+
+
+def process_commands(state: dict) -> None:
+    """チャンネルの新しい書き込みから !キーワード〜 を読み、キーワードのファイルに反映して返事する。"""
+    sl = command_slot()
+    if not sl or not os.environ.get("DISCORD_BOT_TOKEN"):
+        return
+    try:
+        hook = requests.get(os.environ[CFG.get("webhook_env", "DISCORD_WEBHOOK_URL")], timeout=30)
+        hook.raise_for_status()
+        params = {"limit": 100}
+        if state.get("last_command_id"):
+            params["after"] = state["last_command_id"]
+        msgs = bot_get(f"/channels/{hook.json()['channel_id']}/messages", params)
+    except requests.HTTPError as e:
+        print(f"コマンドを読めませんでした: {e}", file=sys.stderr)
+        return
+    replies = []
+    for m in sorted(msgs, key=lambda x: int(x["id"])):
+        text = (m.get("content") or "").strip()
+        if not m.get("author", {}).get("bot") and not m.get("webhook_id") and text.startswith("!"):
+            try:
+                r = handle_command(text, sl)
+            except QuotaError:
+                replies.append("⏸ 英語に直すためのGeminiが上限なので、この続きは次の配信のときに処理します。")
+                break
+            except Exception as e:  # 1つの失敗で全体を止めない
+                r = f"⚠️ 「{text[:40]}」を処理できませんでした({e})"
+            if r:
+                replies.append(r)
+        state["last_command_id"] = m["id"]
+    if replies:
+        discord_post({"content": "\n\n".join(replies)[:1900]})
+    if not DRY_RUN:
+        save_state(state)
+
+
 # ---------------------------------------------------------------- main
 
 def main() -> int:
     state = load_state()
+    process_commands(state)
     seen = seen_ids(state)
     notices: list[str] = []
     teachers = resolve_teachers(state, notices)
