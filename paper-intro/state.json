@@ -1,1 +1,28 @@
-{"post_count": 0, "sent": [], "authors": {}}
+{
+ "post_count": 1,
+ "sent": [
+  {
+   "no": 1,
+   "id": "W1971990055",
+   "doi": "10.1007/s11284-010-0764-5",
+   "url": "https://doi.org/10.1007/s11284-010-0764-5",
+   "category": "teacher",
+   "title": "Very fine roots respond to soil depth: biomass allocation, morphology, and physiology in a broad‐leaved temperate forest",
+   "title_ja": "温帯広葉樹林における極細根の土壌深度に対する応答：バイオマス配分・形態・生理",
+   "quiz_q": "土壌深度によって比根長と窒素濃度の両方が有意に変化したのはどちらの樹種の極細根か？",
+   "quiz_a": "コナラ（Quercus serrata）",
+   "sent_at": "2026-12-06T12:33:59.035279+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  }
+ ],
+ "authors": {
+  "Ho-Dong Park": "A5032993128",
+  "Takashi Kunito": "A5072324087",
+  "Naoki Makita": "A5007385187",
+  "Naomi Murakoshi": "A5000794900",
+  "Hiroki Iwata": "A5054077502",
+  "Koichi Sakakibara": "A5035540230"
+ },
+ "institution_id": "I137975476"
+}
