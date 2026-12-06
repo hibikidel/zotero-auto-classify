@@ -1,0 +1,52 @@
+name: 論文紹介
+
+on:
+  schedule:
+    - cron: "37 22 * * 0,3"   # 月曜・木曜 7:37(日本時間)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Discordに送らず、内容だけログで確認する"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # 紹介履歴(state.json)を書き戻すため
+
+concurrency: paper-intro
+
+jobs:
+  intro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: フォルダを探す
+        id: dir
+        run: |
+          f=$(git ls-files | grep -m1 'paper_intro\.py$')
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - run: pip install -r "${{ steps.dir.outputs.dir }}/requirements.txt"
+
+      - name: 論文を紹介する
+        run: python "${{ steps.dir.outputs.dir }}/paper_intro.py"
+        env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ZOTERO_USER_ID: ${{ secrets.ZOTERO_USER_ID }}
+          ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+
+      - name: 紹介履歴を保存する
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add "${{ steps.dir.outputs.dir }}/state.json"
+          git diff --cached --quiet || (git commit -m "論文紹介: 履歴を更新" && git pull --rebase && git push)

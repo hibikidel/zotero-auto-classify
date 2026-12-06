@@ -1,0 +1,490 @@
+"""論文紹介: OpenAlexから論文を1本選び、Geminiで日本語の紹介文を作ってDiscordに送る。
+
+- 紹介枠は paper_intro.yaml の rotation の順に回る
+- 過去に紹介した論文は state.json に記録し、二度は出さない
+- 紹介済みの論文から復習問題を出す(3日後・14日後・45日後)
+- 紹介した論文はZoteroの専用コレクションに入れる(翌朝の自動分類で要約・タグが付く)
+
+環境変数: OPENALEX_API_KEY / GEMINI_API_KEY / DISCORD_WEBHOOK_URL / ZOTERO_USER_ID / ZOTERO_API_KEY
+DRY_RUN=1 なら送信・Zotero登録・履歴保存をせず、内容を表示するだけ。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import random
+import re
+import sys
+import time
+from pathlib import Path
+
+import requests
+import yaml
+
+HERE = Path(__file__).resolve().parent
+CFG = yaml.safe_load((HERE / "paper_intro.yaml").read_text(encoding="utf-8"))
+STATE_PATH = HERE / "state.json"
+JST = dt.timezone(dt.timedelta(hours=9))
+DRY_RUN = os.environ.get("DRY_RUN", "") not in ("", "0", "false")
+
+OA = "https://api.openalex.org"
+
+
+class QuotaError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- state
+
+def load_state() -> dict:
+    if STATE_PATH.exists():
+        s = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    else:
+        s = {}
+    s.setdefault("post_count", 0)
+    s.setdefault("sent", [])
+    s.setdefault("authors", {})
+    return s
+
+
+def save_state(state: dict) -> None:
+    STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def now() -> dt.datetime:
+    return dt.datetime.now(JST)
+
+
+# ---------------------------------------------------------------- OpenAlex
+
+def oa_get(path: str, params: dict | None = None) -> dict:
+    params = dict(params or {})
+    key = os.environ.get("OPENALEX_API_KEY", "")
+    if key:
+        params["api_key"] = key
+    last = None
+    for i in range(5):
+        r = requests.get(OA + path, params=params, timeout=40)
+        if r.status_code in (429, 500, 502, 503, 504):
+            last = r
+            time.sleep(2 ** i)
+            continue
+        r.raise_for_status()
+        return r.json()
+    last.raise_for_status()
+    return {}
+
+
+def short_id(url_or_id: str) -> str:
+    return url_or_id.rstrip("/").rsplit("/", 1)[-1]
+
+
+def abstract_of(w: dict) -> str:
+    inv = w.get("abstract_inverted_index") or {}
+    pos = {}
+    for word, idxs in inv.items():
+        for i in idxs:
+            pos[i] = word
+    return " ".join(pos[i] for i in sorted(pos))
+
+
+def normalize(w: dict) -> dict:
+    loc = w.get("primary_location") or {}
+    src = loc.get("source") or {}
+    doi_url = w.get("doi") or ""
+    return {
+        "id": short_id(w["id"]),
+        "doi": doi_url.replace("https://doi.org/", "") if doi_url else "",
+        "url": doi_url or w["id"],
+        "title": re.sub(r"<[^>]+>", "", w.get("title") or w.get("display_name") or "(no title)"),
+        "year": w.get("publication_year"),
+        "date": w.get("publication_date") or "",
+        "venue": src.get("display_name") or "",
+        "authors": [a["author"]["display_name"] for a in w.get("authorships", []) if a.get("author")],
+        "abstract": abstract_of(w),
+        "cited_by": w.get("cited_by_count", 0),
+    }
+
+
+def seen_ids(state: dict) -> set[str]:
+    s = set()
+    for p in state["sent"]:
+        s.add(p["id"])
+        if p.get("doi"):
+            s.add(p["doi"].lower())
+    return s
+
+
+def fresh(works: list[dict], seen: set[str]) -> list[dict]:
+    out = []
+    for w in works:
+        n = normalize(w)
+        if n["id"] in seen or (n["doi"] and n["doi"].lower() in seen):
+            continue
+        if len(n["abstract"]) < 200:  # 要旨がほぼない論文は紹介文が作れないので除く
+            continue
+        out.append(n)
+    return out
+
+
+def institution_id(state: dict) -> str | None:
+    if state.get("institution_id"):
+        return state["institution_id"]
+    res = oa_get("/institutions", {"search": CFG["institution"], "per_page": 1}).get("results", [])
+    if not res:
+        return None
+    state["institution_id"] = short_id(res[0]["id"])
+    return state["institution_id"]
+
+
+def resolve_teachers(state: dict, notices: list[str]) -> list[dict]:
+    """先生ごとにOpenAlexの著者IDを決める。新しく照合できた人はDiscordで確認できるよう通知に積む。"""
+    inst = institution_id(state)
+    out = []
+    for t in CFG["teachers"]:
+        en = t["en"]
+        if t.get("openalex_id"):
+            out.append({**t, "aid": t["openalex_id"]})
+            continue
+        if en in state["authors"]:
+            out.append({**t, "aid": state["authors"][en]})
+            continue
+        found = None
+        for flt in ("affiliations.institution.id", "last_known_institutions.id"):
+            if not inst:
+                break
+            try:
+                res = oa_get("/authors", {"search": en, "filter": f"{flt}:{inst}", "per_page": 5}).get("results", [])
+            except requests.HTTPError:
+                continue
+            if res:
+                found = max(res, key=lambda a: a.get("works_count", 0))
+                break
+        if not found:
+            notices.append(f"⚠️ {t['ja']}({en})がOpenAlexで見つかりませんでした。綴りを確認するか openalex_id を設定してください。")
+            continue
+        aid = short_id(found["id"])
+        state["authors"][en] = aid
+        notices.append(
+            f"🔎 {t['ja']} → {found['display_name']}(論文{found.get('works_count', '?')}件) "
+            f"<https://openalex.org/{aid}> 違ったら paper_intro.yaml の openalex_id で直してください。"
+        )
+        out.append({**t, "aid": aid})
+    return out
+
+
+def teacher_works(teacher: dict) -> list[dict]:
+    return oa_get("/works", {
+        "filter": f"author.id:{teacher['aid']},has_abstract:true",
+        "per_page": 100,
+        "sort": "publication_year:desc",
+    }).get("results", [])
+
+
+def pick_teacher(state, teachers, seen):
+    for t in random.sample(teachers, len(teachers)):
+        c = fresh(teacher_works(t), seen)
+        if c:
+            p = random.choice(c)
+            p["note"] = f"{t['ja']}先生の論文"
+            return p
+    return None
+
+
+def pick_related(state, teachers, seen):
+    for t in random.sample(teachers, len(teachers)):
+        base = teacher_works(t)
+        random.shuffle(base)
+        for b in base[:5]:
+            rel = list(b.get("related_works") or [])
+            random.shuffle(rel)
+            for wid in rel[:8]:
+                try:
+                    w = oa_get(f"/works/{short_id(wid)}")  # 1件取得は無料枠を消費しない
+                except requests.HTTPError:
+                    continue
+                c = fresh([w], seen)
+                if c:
+                    p = c[0]
+                    p["note"] = f"{t['ja']}先生の「{normalize(b)['title'][:60]}」の関連論文"
+                    return p
+    return None
+
+
+def search_sample(query: str, min_cit: int, from_year: int, seen) -> list[dict]:
+    res = oa_get("/works", {
+        "filter": ",".join([
+            f"title_and_abstract.search:{query}",
+            "has_abstract:true",
+            "type:article",
+            f"cited_by_count:>{min_cit}",
+            f"from_publication_date:{from_year}-01-01",
+        ]),
+        "sample": 25,
+        "seed": random.randint(1, 10 ** 6),
+        "per_page": 25,
+    }).get("results", [])
+    return fresh(res, seen)
+
+
+def pick_field(state, teachers, seen):
+    pairs = [(area, kw) for area, kws in CFG["field_keywords"].items() for kw in kws]
+    random.shuffle(pairs)
+    for area, kw in pairs[:4]:
+        c = search_sample(kw, CFG["min_citations"]["field"], CFG["from_year"]["field"], seen)
+        if c:
+            p = max(random.sample(c, min(5, len(c))), key=lambda x: x["cited_by"])
+            p["note"] = f"{area}の論文(キーワード: {kw}、被引用{p['cited_by']}回)"
+            return p
+    return None
+
+
+def pick_weevil(state, teachers, seen):
+    c = search_sample(CFG["weevil_query"], CFG["min_citations"]["weevil"], CFG["from_year"]["weevil"], seen)
+    if not c:
+        return None
+    p = random.choice(c)
+    p["note"] = f"ゾウムシ上科の論文(被引用{p['cited_by']}回)"
+    return p
+
+
+PICKERS = {"teacher": pick_teacher, "related": pick_related, "field": pick_field, "weevil": pick_weevil}
+
+
+# ---------------------------------------------------------------- Gemini
+
+PROMPT = """あなたは環境科学を学ぶ日本の大学生向けに論文を紹介するアシスタントです。
+次の論文を、タイトルと要旨だけを根拠に日本語で紹介してください。要旨に書かれていないことは書かないでください。
+
+出力は次のキーを持つJSONオブジェクトのみ:
+- title_ja: 自然な日本語タイトル(60字以内)
+- purpose: 目的(1文、60字以内)
+- method: 方法(1文、60字以内)
+- result: 結果(1文、80字以内)
+- why_interesting: この論文のどこが面白いか、学部生が興味を持てる切り口で(1文、80字以内)
+- quiz_q: 数日後に内容を思い出すための復習問題(主な結果や仕組みを問う。1問、50字以内)
+- quiz_a: その答え(40字以内)
+
+タイトル: {title}
+雑誌: {venue} ({year})
+要旨: {abstract}
+"""
+
+
+def gemini(paper: dict) -> dict:
+    key = os.environ["GEMINI_API_KEY"]
+    model = CFG.get("gemini_model", "gemini-flash-latest")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    body = {
+        "contents": [{"parts": [{"text": PROMPT.format(**{**paper, "abstract": paper["abstract"][:6000]})}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
+    }
+    for i in range(4):
+        r = requests.post(url, params={"key": key}, json=body, timeout=120)
+        if r.status_code == 429:
+            raise QuotaError("Gemini無料枠の上限")
+        if r.status_code in (500, 503) and i < 3:
+            time.sleep(15 * (i + 1))
+            continue
+        r.raise_for_status()
+        text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        text = re.sub(r"^```(?:json)?|```$", "", text.strip()).strip()
+        data = json.loads(text)
+        if isinstance(data, list):
+            data = data[0]
+        return data
+    raise RuntimeError("Geminiが応答しませんでした")
+
+
+# ---------------------------------------------------------------- 復習
+
+def due_review(state: dict) -> dict | None:
+    intervals = CFG["review_intervals_days"]
+    t = now()
+    due = []
+    for p in state["sent"]:
+        stage = len(p.get("reviews", []))
+        if stage >= len(intervals) or not p.get("quiz_q"):
+            continue
+        when = dt.datetime.fromisoformat(p["sent_at"]) + dt.timedelta(days=intervals[stage]) - dt.timedelta(hours=6)
+        if t >= when:
+            due.append((when, p))
+    due.sort(key=lambda x: x[0])
+    return due[0][1] if due else None
+
+
+# ---------------------------------------------------------------- Discord
+
+def authors_short(a: list[str]) -> str:
+    if not a:
+        return ""
+    return ", ".join(a[:3]) + (" ほか" if len(a) > 3 else "")
+
+
+def build_message(no: int, cat: str, p: dict, g: dict, reviews: list[dict]) -> dict:
+    meta = " / ".join(x for x in [authors_short(p["authors"]), f"{p['venue']} ({p['year']})" if p["venue"] else str(p["year"] or "")] if x)
+    desc = (
+        f"*{p['title']}*\n{meta}\n\n"
+        f"**目的** {g['purpose']}\n"
+        f"**方法** {g['method']}\n"
+        f"**結果** {g['result']}\n"
+        f"**ここが面白い** {g['why_interesting']}\n\n"
+        f"{'DOI: ' + p['doi'] if p['doi'] else p['url']}"
+    )
+    embeds = [{
+        "title": g["title_ja"][:256],
+        "url": p["url"],
+        "description": desc[:4000],
+        "color": 0x3B7A57,
+        "footer": {"text": f"#{no} {CFG['labels'][cat]}|{p.get('note', '')}"[:2000]},
+    }]
+    for r in reviews:
+        days = (now() - dt.datetime.fromisoformat(r["sent_at"])).days
+        embeds.append({
+            "title": f"🔁 復習({days}日前の #{r['no']})",
+            "url": r["url"],
+            "description": f"{r['title_ja']}\n\n**Q.** {r['quiz_q']}\n**A.** ||{r['quiz_a']}||",
+            "color": 0xC9A227,
+        })
+    return {"content": f"📚 論文紹介 #{no}|{CFG['labels'][cat]}", "embeds": embeds}
+
+
+def discord_post(payload: dict) -> None:
+    if DRY_RUN:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    r = requests.post(os.environ["DISCORD_WEBHOOK_URL"], json=payload, timeout=30)
+    r.raise_for_status()
+
+
+# ---------------------------------------------------------------- Zotero
+
+def zot(method: str, path: str, **kw) -> requests.Response:
+    uid = os.environ["ZOTERO_USER_ID"]
+    headers = {"Zotero-API-Key": os.environ["ZOTERO_API_KEY"], "Zotero-API-Version": "3"}
+    headers.update(kw.pop("headers", {}))
+    r = requests.request(method, f"https://api.zotero.org/users/{uid}{path}", headers=headers, timeout=40, **kw)
+    r.raise_for_status()
+    return r
+
+
+def zotero_collection_key(name: str) -> str:
+    start = 0
+    while True:
+        cols = zot("GET", "/collections", params={"limit": 100, "start": start}).json()
+        for c in cols:
+            if c["data"]["name"] == name:
+                return c["key"]
+        if len(cols) < 100:
+            break
+        start += 100
+    res = zot("POST", "/collections", json=[{"name": name}]).json()
+    return res["successful"]["0"]["key"]
+
+
+def split_name(full: str) -> dict:
+    parts = full.split()
+    if len(parts) < 2:
+        return {"creatorType": "author", "name": full}
+    return {"creatorType": "author", "firstName": " ".join(parts[:-1]), "lastName": parts[-1]}
+
+
+def add_to_zotero(p: dict) -> str:
+    key = zotero_collection_key(CFG["zotero_collection"])
+    if p["doi"]:
+        hits = zot("GET", "/items", params={"q": p["doi"], "qmode": "everything", "limit": 10}).json()
+        for h in hits:
+            if (h["data"].get("DOI") or "").lower() == p["doi"].lower():
+                cols = h["data"].get("collections", [])
+                if key not in cols:
+                    zot("PATCH", f"/items/{h['key']}", json={"collections": cols + [key]},
+                        headers={"If-Unmodified-Since-Version": str(h["version"])})
+                return "既存の論文をコレクションに追加"
+    item = {
+        "itemType": "journalArticle",
+        "title": p["title"],
+        "creators": [split_name(a) for a in p["authors"][:30]],
+        "abstractNote": p["abstract"],
+        "publicationTitle": p["venue"],
+        "date": p["date"],
+        "DOI": p["doi"],
+        "url": p["url"],
+        "collections": [key],
+    }
+    res = zot("POST", "/items", json=[item]).json()
+    if res.get("failed"):
+        raise RuntimeError(f"Zotero登録失敗: {res['failed']}")
+    return "Zoteroに登録"
+
+
+# ---------------------------------------------------------------- main
+
+def main() -> int:
+    state = load_state()
+    seen = seen_ids(state)
+    notices: list[str] = []
+    teachers = resolve_teachers(state, notices)
+
+    rotation = CFG["rotation"]
+    start = state["post_count"] % len(rotation)
+    paper, cat = None, None
+    for k in range(len(rotation)):
+        c = rotation[(start + k) % len(rotation)]
+        if c in ("teacher", "related") and not teachers:
+            continue
+        try:
+            paper = PICKERS[c](state, teachers, seen)
+        except requests.HTTPError as e:
+            print(f"[{c}] OpenAlexエラー: {e}", file=sys.stderr)
+            paper = None
+        if paper:
+            cat = c
+            break
+        print(f"[{c}] 候補なし。次の枠を試します", file=sys.stderr)
+    if not paper:
+        discord_post({"content": "⚠️ 論文紹介: 紹介できる論文が見つかりませんでした。設定を確認してください。"})
+        return 1
+
+    try:
+        g = gemini(paper)
+    except QuotaError:
+        print("Gemini無料枠の上限に達したため、今回はスキップします", file=sys.stderr)
+        return 0
+
+    no = state["post_count"] + 1
+    reviews = []
+    for _ in range(CFG.get("reviews_per_post", 1)):
+        r = due_review(state)
+        if r and r not in reviews:
+            reviews.append(r)
+            r.setdefault("reviews", []).append(now().isoformat())  # 次の候補選びに反映させる
+
+    if notices:
+        discord_post({"content": "\n".join(notices)[:1900]})
+    discord_post(build_message(no, cat, paper, g, reviews))
+
+    record = {
+        "no": no, "id": paper["id"], "doi": paper["doi"], "url": paper["url"], "category": cat,
+        "title": paper["title"], "title_ja": g["title_ja"], "quiz_q": g.get("quiz_q", ""),
+        "quiz_a": g.get("quiz_a", ""), "sent_at": now().isoformat(), "reviews": [],
+    }
+    if CFG.get("add_to_zotero") and not DRY_RUN:
+        try:
+            record["zotero"] = add_to_zotero(paper)
+        except Exception as e:  # Zoteroに入らなくても紹介自体は成功扱い
+            print(f"Zotero登録に失敗: {e}", file=sys.stderr)
+            record["zotero"] = f"失敗: {e}"
+
+    if DRY_RUN:
+        print("DRY_RUN: 履歴は保存しません")
+        return 0
+    state["sent"].append(record)
+    state["post_count"] = no
+    save_state(state)
+    print(f"#{no} {cat}: {paper['title']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
