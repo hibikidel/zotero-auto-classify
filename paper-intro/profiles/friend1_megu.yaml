@@ -5,7 +5,10 @@ reader: 医療用センサー・検査デバイスを学ぶ
 # 送り先のDiscord Webhook URLを入れたGitHub Secretの名前
 webhook_env: DISCORD_WEBHOOK_URL_FRIEND1
 
-gemini_model: gemini-flash-latest
+# Geminiのモデル。別名(gemini-flash-latest)は中身が勝手に入れ替わるので、安定版を直接指定する
+gemini_model: gemini-3.7-flash
+# 返事がない・上限のときに順に試す予備のモデル
+gemini_fallback_models: [gemini-3.6-flash]
 
 # 紹介枠を回す順番。キーワード2回につき関連論文1回。
 rotation: [keywords, keywords, related]

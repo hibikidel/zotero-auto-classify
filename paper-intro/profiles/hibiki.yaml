@@ -5,7 +5,10 @@ reader: 環境科学を学ぶ
 # 送り先のDiscord Webhook URLを入れたGitHub Secretの名前
 webhook_env: DISCORD_WEBHOOK_URL
 
-gemini_model: gemini-flash-latest
+# Geminiのモデル。別名(gemini-flash-latest)は中身が勝手に入れ替わるので、安定版を直接指定する
+gemini_model: gemini-3.7-flash
+# 返事がない・上限のときに順に試す予備のモデル
+gemini_fallback_models: [gemini-3.6-flash]
 
 # 先生の論文を探すときの所属機関(OpenAlexでの英語名)
 institution: Shinshu University

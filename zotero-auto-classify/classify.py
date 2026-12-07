@@ -31,6 +31,14 @@ class QuotaExhausted(Exception):
     """Gemini の無料枠を使い切った(今日はここまで)"""
 
 
+class GeminiUnavailable(Exception):
+    """混雑やタイムアウトで、どのモデルからも返事がなかった(今日はここまで)"""
+
+
+class ModelUnavailable(Exception):
+    """このモデルからは返事がなかった(次のモデルを試す)"""
+
+
 # ---------------------------------------------------------------- Zotero
 class Zotero:
     def __init__(self, user_id: str, api_key: str, dry_run: bool = False):
@@ -216,9 +224,17 @@ def ask_gemini(api_key: str, model: str, prompt: str, schema: dict) -> dict:
                              "responseSchema": schema, "temperature": 0.2},
     }
     url = GEMINI_API.format(model=model)
-    rate_retries, busy_retries = 0, 0
+    rate_retries, busy_retries, timeouts = 0, 0, 0
     while True:
-        r = requests.post(url, json=body, headers={"x-goog-api-key": api_key}, timeout=120)
+        try:
+            r = requests.post(url, json=body, headers={"x-goog-api-key": api_key}, timeout=90)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            timeouts += 1
+            if timeouts >= 2:
+                raise ModelUnavailable(f"{model} から返事がありません") from e
+            print(f"  {model} の応答なし。20秒待って再試行…")
+            time.sleep(20)
+            continue
         if r.status_code == 429:
             if rate_retries == 0:
                 rate_retries += 1
@@ -226,7 +242,9 @@ def ask_gemini(api_key: str, model: str, prompt: str, schema: dict) -> dict:
                 time.sleep(60)
                 continue
             raise QuotaExhausted(r.text[:300])
-        if r.status_code in (500, 503) and busy_retries < 3:
+        if r.status_code in (500, 502, 503, 504) and busy_retries >= 3:
+            raise ModelUnavailable(f"{model} が混雑しています({r.status_code})")
+        if r.status_code in (500, 502, 503, 504):
             busy_retries += 1
             wait = 20 * busy_retries
             print(f"  Gemini が混雑中({r.status_code})。{wait}秒待って再試行({busy_retries}/3)…")
@@ -238,6 +256,23 @@ def ask_gemini(api_key: str, model: str, prompt: str, schema: dict) -> dict:
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         return json.loads(text)
     raise QuotaExhausted("retry exhausted")
+
+
+def ask_any(api_key: str, models: list[str], prompt: str, schema: dict) -> dict:
+    """先頭のモデルから順に試し、返事がない・上限のときは次の予備モデルへ。"""
+    reasons = []
+    for m in models:
+        try:
+            return ask_gemini(api_key, m, prompt, schema)
+        except ModelUnavailable as e:
+            reasons.append(str(e))
+            print(f"  {e}。予備のモデルを試します")
+        except QuotaExhausted:
+            reasons.append(f"{m} は上限")
+            print(f"  {m} は無料枠の上限。予備のモデルを試します")
+    if reasons and all("上限" in x for x in reasons):
+        raise QuotaExhausted(" / ".join(reasons))
+    raise GeminiUnavailable(" / ".join(reasons))
 
 
 # ---------------------------------------------------------------- 書き込み内容
@@ -324,11 +359,15 @@ def main():
         if not abstract and d.get("DOI"):
             abstract = fetch_abstract(d["DOI"], cfg.get("contact_email", ""))
         try:
-            res = ask_gemini(gemini_key, cfg["model"],
+            res = ask_any(gemini_key, [cfg["model"]] + list(cfg.get("fallback_models") or []),
                              build_prompt(d, abstract, approved, sorted(candidates_before | new_candidates)),
                              schema)
         except QuotaExhausted:
             print("無料枠の上限に達したので、今日はここまで。残りは次回に続きから処理します。")
+            break
+        except GeminiUnavailable as e:
+            errors.append(f"Geminiから返事がないため中断(残りは次回): {e}")
+            print(f"Geminiから返事がないので、今日はここまで。残りは次回に続きから処理します。({e})")
             break
         except Exception as e:  # 1件の失敗で全体を止めない
             errors.append(f"{title[:60]}: {e}")
