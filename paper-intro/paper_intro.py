@@ -329,26 +329,40 @@ def gemini(paper: dict) -> dict:
 
 
 def gemini_json(prompt: str) -> dict:
+    """設定のモデルから順に試す。返事がない・上限のときは予備のモデル(gemini_fallback_models)へ。"""
+    models = [CFG.get("gemini_model", "gemini-3.7-flash")] + list(CFG.get("gemini_fallback_models") or [])
+    reasons = []
+    for model in models:
+        try:
+            return gemini_one(model, prompt)
+        except (GeminiUnavailable, QuotaError) as e:
+            reasons.append(f"{model}: {e}")
+            print(f"{model} が使えませんでした({e})。予備のモデルを試します", file=sys.stderr)
+    if reasons and all("上限" in x for x in reasons):
+        raise QuotaError(" / ".join(reasons))
+    raise GeminiUnavailable(" / ".join(reasons))
+
+
+def gemini_one(model: str, prompt: str) -> dict:
     key = os.environ["GEMINI_API_KEY"]
-    model = CFG.get("gemini_model", "gemini-flash-latest")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
     }
-    for i in range(4):
+    for i in range(3):
         try:
             r = requests.post(url, params={"key": key}, json=body, timeout=90)
         except (requests.Timeout, requests.ConnectionError) as e:
-            print(f"Geminiの応答なし({i + 1}回目): {e}", file=sys.stderr)
-            if i < 3:
+            print(f"{model} の応答なし({i + 1}回目): {e}", file=sys.stderr)
+            if i < 2:
                 time.sleep(20 * (i + 1))
                 continue
             raise GeminiUnavailable("応答がありませんでした") from e
         if r.status_code == 429:
-            raise QuotaError("Gemini無料枠の上限")
+            raise QuotaError("無料枠の上限")
         if r.status_code in (500, 502, 503, 504):
-            if i < 3:
+            if i < 2:
                 time.sleep(20 * (i + 1))
                 continue
             raise GeminiUnavailable(f"混雑しています({r.status_code})")

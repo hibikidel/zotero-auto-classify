@@ -1,9 +1,12 @@
 # ===== Zotero 自動分類の設定 =====
 # ここを書き換えれば、コードを触らずに挙動を変えられます。
 
-# Gemini のモデル名。"gemini-flash-latest" は最新の Flash を指す別名なので、
-# モデルの世代交代で止まりにくい。動かなくなったら AI Studio でモデル名を確認して書き換える。
-model: gemini-flash-latest
+# Gemini のモデル名。別名(gemini-flash-latest)は中身が勝手に入れ替わり、
+# 2026年12月に不安定な新モデルへ切り替わって止まったので、安定版を直接指定している。
+# モデルが提供終了になったら AI Studio でモデル名を確認して書き換える。
+model: gemini-3.7-flash
+# 返事がない・上限のときに順に試す予備のモデル
+fallback_models: [gemini-3.6-flash]
 
 # 1回の実行で処理する最大件数(無料枠を食い切らないための上限)
 max_items_per_run: 60
