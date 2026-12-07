@@ -242,6 +242,8 @@ def ask_gemini(api_key: str, model: str, prompt: str, schema: dict) -> dict:
                 time.sleep(60)
                 continue
             raise QuotaExhausted(r.text[:300])
+        if r.status_code == 404:
+            raise ModelUnavailable(f"{model} というモデルは見つかりません(提供終了かも)")
         if r.status_code in (500, 502, 503, 504) and busy_retries >= 3:
             raise ModelUnavailable(f"{model} が混雑しています({r.status_code})")
         if r.status_code in (500, 502, 503, 504):
