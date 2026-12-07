@@ -361,6 +361,8 @@ def gemini_one(model: str, prompt: str) -> dict:
             raise GeminiUnavailable("応答がありませんでした") from e
         if r.status_code == 429:
             raise QuotaError("無料枠の上限")
+        if r.status_code == 404:
+            raise GeminiUnavailable("このモデル名は見つかりません(提供終了かも)")
         if r.status_code in (500, 502, 503, 504):
             if i < 2:
                 time.sleep(20 * (i + 1))
