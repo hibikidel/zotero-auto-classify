@@ -1,5 +1,5 @@
 {
- "post_count": 4,
+ "post_count": 5,
  "sent": [
   {
    "no": 1,
@@ -52,8 +52,21 @@
    "quiz_a": "20ミリ秒（ms）未満",
    "sent_at": "2026-12-06T17:42:47.866486+09:00",
    "reviews": []
+  },
+  {
+   "no": 5,
+   "id": "W3010868680",
+   "doi": "10.30919/es8d812",
+   "url": "https://doi.org/10.30919/es8d812",
+   "category": "keywords",
+   "title": "Tunable Thermal-Response Shape Memory Bio-Polymer Hydrogels as Body Motion Sensors",
+   "title_ja": "身体運動センサーに向けた熱応答性と形状記憶を持つハイドロゲル",
+   "quiz_q": "変形したハイドロゲルはUCST以上の温度で何秒以内に元の形状に回復しますか？",
+   "quiz_a": "30秒以内",
+   "sent_at": "2026-12-07T14:32:10.625113+09:00",
+   "reviews": []
   }
  ],
  "authors": {},
- "last_command_id": "1579055496512544889"
+ "last_command_id": "1579351304151630039"
 }
