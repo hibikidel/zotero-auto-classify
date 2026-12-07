@@ -1,5 +1,5 @@
 {
- "post_count": 2,
+ "post_count": 3,
  "sent": [
   {
    "no": 1,
@@ -26,6 +26,20 @@
    "quiz_q": "子葉を最大何％切除した人工損傷実験で、発芽率に対照区との有意差が出なかったか？",
    "quiz_a": "75%",
    "sent_at": "2026-12-06T17:03:44.628125+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  },
+  {
+   "no": 3,
+   "id": "W7150950339",
+   "doi": "10.1002/hyp.70513",
+   "url": "https://doi.org/10.1002/hyp.70513",
+   "category": "related",
+   "title": "Estimating the Seasonal Variations of Multiple Recharge Sources’ Contribution in Mountainous Mediterranean Basins",
+   "title_ja": "地中海性山地流域における地下水涵養源の季節変化を推定",
+   "quiz_q": "夏季の低地沖積層地下水への涵養において、最も優勢（60%〜65%）となるメカニズムは何ですか？",
+   "quiz_a": "集中涵養",
+   "sent_at": "2026-12-07T14:25:32.944741+09:00",
    "reviews": [],
    "zotero": "Zoteroに登録"
   }
