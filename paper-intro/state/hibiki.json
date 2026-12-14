@@ -1,5 +1,5 @@
 {
- "post_count": 4,
+ "post_count": 5,
  "sent": [
   {
    "no": 1,
@@ -28,7 +28,9 @@
    "quiz_q": "子葉を最大何％切除した人工損傷実験で、発芽率に対照区との有意差が出なかったか？",
    "quiz_a": "75%",
    "sent_at": "2026-12-06T17:03:44.628125+09:00",
-   "reviews": [],
+   "reviews": [
+    "2026-12-14T19:14:11.387289+09:00"
+   ],
    "zotero": "Zoteroに登録"
   },
   {
@@ -56,6 +58,20 @@
    "quiz_q": "2023年の世界平均大気中CO2濃度は、産業革命前から何％増加したと推定されているか？",
    "quiz_a": "51％",
    "sent_at": "2026-12-10T19:46:25.426530+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  },
+  {
+   "no": 5,
+   "id": "W4394049581",
+   "doi": "10.5281/zenodo.4519582",
+   "url": "https://doi.org/10.5281/zenodo.4519582",
+   "category": "teacher",
+   "title": "Data for: \"Statistical upscaling of ecosystem CO2 fluxes across the terrestrial tundra and boreal domain: regional patterns and uncertainties\"",
+   "title_ja": "ツンドラおよび北方林における生態系CO2フラックスデータセット",
+   "quiz_q": "本データセットには、1990〜2015年の高緯度ツンドラ・北方林の何地点のデータが含まれるか？",
+   "quiz_a": "148地点",
+   "sent_at": "2026-12-14T19:14:12.430040+09:00",
    "reviews": [],
    "zotero": "Zoteroに登録"
   }
