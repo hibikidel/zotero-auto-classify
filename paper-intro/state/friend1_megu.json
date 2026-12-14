@@ -1,5 +1,5 @@
 {
- "post_count": 6,
+ "post_count": 7,
  "sent": [
   {
    "no": 1,
@@ -27,7 +27,9 @@
    "quiz_q": "合成したナノフラワーからのシグナルを検出するために利用された身近な測定機器は何ですか？",
    "quiz_a": "個人用血糖値計（グルコースメーター）",
    "sent_at": "2026-12-06T17:08:57.007917+09:00",
-   "reviews": []
+   "reviews": [
+    "2026-12-14T19:41:42.618976+09:00"
+   ]
   },
   {
    "no": 3,
@@ -80,8 +82,21 @@
    "quiz_a": "静止流体（流体の流れがない状態）",
    "sent_at": "2026-12-10T20:17:36.782911+09:00",
    "reviews": []
+  },
+  {
+   "no": 7,
+   "id": "W2808848509",
+   "doi": "10.1021/acsnano.8b02505",
+   "url": "https://doi.org/10.1021/acsnano.8b02505",
+   "category": "keywords",
+   "title": "Roll-to-Roll Gravure Printed Electrochemical Sensors for Wearable and Medical Devices",
+   "title_ja": "ウェアラブル・医療機器向けロール・ツー・ロールグラビア印刷電気化学センサー",
+   "quiz_q": "本研究のセンサーは、運動中にどの生体液をリアルタイムかつその場でモニタリングしましたか？",
+   "quiz_a": "汗（発汗）",
+   "sent_at": "2026-12-14T19:41:42.958850+09:00",
+   "reviews": []
   }
  ],
  "authors": {},
- "last_command_id": "1579369912969859113"
+ "last_command_id": "1580544008357416962"
 }
