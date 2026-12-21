@@ -1,5 +1,5 @@
 {
- "post_count": 6,
+ "post_count": 7,
  "sent": [
   {
    "no": 1,
@@ -60,7 +60,9 @@
    "quiz_q": "2023年の世界平均大気中CO2濃度は、産業革命前から何％増加したと推定されているか？",
    "quiz_a": "51％",
    "sent_at": "2026-12-10T19:46:25.426530+09:00",
-   "reviews": [],
+   "reviews": [
+    "2026-12-21T10:35:59.651080+09:00"
+   ],
    "zotero": "Zoteroに登録"
   },
   {
@@ -88,6 +90,20 @@
    "quiz_q": "中国で最も重要な食用昆虫として挙げられている2つの昆虫は何と何？",
    "quiz_a": "アリとミツバチ",
    "sent_at": "2026-12-17T11:50:36.858876+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  },
+  {
+   "no": 7,
+   "id": "W3096913485",
+   "doi": "10.5194/nhess-20-2823-2020",
+   "url": "https://doi.org/10.5194/nhess-20-2823-2020",
+   "category": "related",
+   "title": "Investigating beach erosion related with tsunami sediment transport at Phra Thong Island, Thailand, caused by the 2004 Indian Ocean tsunami",
+   "title_ja": "2004年インド洋津波によるタイ・プラトーン島の砂浜侵食と土砂輸送",
+   "quiz_q": "2004年の津波でプラトーン島から侵食された土砂の大半はどこに堆積したか？",
+   "quiz_a": "浅い沿岸域（浅海域）",
+   "sent_at": "2026-12-21T10:36:00.727351+09:00",
    "reviews": [],
    "zotero": "Zoteroに登録"
   }
