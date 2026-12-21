@@ -1,5 +1,5 @@
 {
- "post_count": 8,
+ "post_count": 9,
  "sent": [
   {
    "no": 1,
@@ -57,7 +57,9 @@
    "quiz_q": "本センサが水滴の形態変化を捉えることを可能にした応答速度は何ミリ秒未満か？",
    "quiz_a": "20ミリ秒（ms）未満",
    "sent_at": "2026-12-06T17:42:47.866486+09:00",
-   "reviews": []
+   "reviews": [
+    "2026-12-21T11:01:51.873085+09:00"
+   ]
   },
   {
    "no": 5,
@@ -110,8 +112,21 @@
    "quiz_a": "100倍向上した。",
    "sent_at": "2026-12-17T12:17:49.925688+09:00",
    "reviews": []
+  },
+  {
+   "no": 9,
+   "id": "W7163512993",
+   "doi": "10.1021/acsnano.6c07454",
+   "url": "https://doi.org/10.1021/acsnano.6c07454",
+   "category": "related",
+   "title": "Ultra-Stable 2D Magneto-Fluorescent Probe-Mediated Multiplex Immunochromatographic Assay for Precise Bedside Detection of Sepsis",
+   "title_ja": "超安定2D磁気蛍光プローブを用いた敗血症の多項目ベッドサイド検査法",
+   "quiz_q": "本アッセイで同時検出されたバイオマーカー2種と病原細菌1種は何？",
+   "quiz_a": "PCT、IL-6、および緑膿菌",
+   "sent_at": "2026-12-21T11:01:52.299405+09:00",
+   "reviews": []
   }
  ],
  "authors": {},
- "last_command_id": "1581984525490065501"
+ "last_command_id": "1582959981760610357"
 }
