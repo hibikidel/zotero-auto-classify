@@ -1,5 +1,5 @@
 {
- "post_count": 9,
+ "post_count": 10,
  "sent": [
   {
    "no": 1,
@@ -72,7 +72,9 @@
    "quiz_q": "変形したハイドロゲルはUCST以上の温度で何秒以内に元の形状に回復しますか？",
    "quiz_a": "30秒以内",
    "sent_at": "2026-12-07T14:32:10.625113+09:00",
-   "reviews": []
+   "reviews": [
+    "2026-12-24T12:15:44.521266+09:00"
+   ]
   },
   {
    "no": 6,
@@ -125,8 +127,21 @@
    "quiz_a": "PCT、IL-6、および緑膿菌",
    "sent_at": "2026-12-21T11:01:52.299405+09:00",
    "reviews": []
+  },
+  {
+   "no": 10,
+   "id": "W2973754009",
+   "doi": "10.1038/s41467-019-12223-4",
+   "url": "https://doi.org/10.1038/s41467-019-12223-4",
+   "category": "keywords",
+   "title": "Highly selective detection of methanol over ethanol by a handheld gas sensor",
+   "title_ja": "手持ち型ガスセンサーによる高選択的なメタノール検出技術",
+   "quiz_q": "妨害物質の分離とメタノールの定量にはそれぞれ何が使用されていますか？",
+   "quiz_a": "Tenax分離カラムとPdドープSnO2ナノ粒子センサー。",
+   "sent_at": "2026-12-24T12:15:44.664647+09:00",
+   "reviews": []
   }
  ],
  "authors": {},
- "last_command_id": "1582959981760610357"
+ "last_command_id": "1585440692421922987"
 }
