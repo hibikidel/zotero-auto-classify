@@ -1,5 +1,5 @@
 {
- "post_count": 7,
+ "post_count": 8,
  "sent": [
   {
    "no": 1,
@@ -76,7 +76,9 @@
    "quiz_q": "本データセットには、1990〜2015年の高緯度ツンドラ・北方林の何地点のデータが含まれるか？",
    "quiz_a": "148地点",
    "sent_at": "2026-12-14T19:14:12.430040+09:00",
-   "reviews": [],
+   "reviews": [
+    "2026-12-24T11:57:14.490757+09:00"
+   ],
    "zotero": "Zoteroに登録"
   },
   {
@@ -104,6 +106,20 @@
    "quiz_q": "2004年の津波でプラトーン島から侵食された土砂の大半はどこに堆積したか？",
    "quiz_a": "浅い沿岸域（浅海域）",
    "sent_at": "2026-12-21T10:36:00.727351+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  },
+  {
+   "no": 8,
+   "id": "W2602422837",
+   "doi": "10.5670/oceanog.2017.110",
+   "url": "https://doi.org/10.5670/oceanog.2017.110",
+   "category": "field",
+   "title": "Globally Changing Nutrient Loads and Harmful Algal Blooms: Recent Advances, New Paradigms, and Continuing Challenges",
+   "title_ja": "世界で変化する栄養塩負荷と有害藻類ブルーム：進展と課題",
+   "quiz_q": "有害藻類ブルーム（HABs）の影響を減らすために最も効果的とされる対策は何ですか？",
+   "quiz_a": "水域へ流入する栄養塩を削減する取り組みを継続すること。",
+   "sent_at": "2026-12-24T11:57:14.883037+09:00",
    "reviews": [],
    "zotero": "Zoteroに登録"
   }
