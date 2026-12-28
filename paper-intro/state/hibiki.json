@@ -1,5 +1,5 @@
 {
- "post_count": 8,
+ "post_count": 9,
  "sent": [
   {
    "no": 1,
@@ -92,7 +92,9 @@
    "quiz_q": "中国で最も重要な食用昆虫として挙げられている2つの昆虫は何と何？",
    "quiz_a": "アリとミツバチ",
    "sent_at": "2026-12-17T11:50:36.858876+09:00",
-   "reviews": [],
+   "reviews": [
+    "2026-12-28T11:24:49.440330+09:00"
+   ],
    "zotero": "Zoteroに登録"
   },
   {
@@ -120,6 +122,20 @@
    "quiz_q": "有害藻類ブルーム（HABs）の影響を減らすために最も効果的とされる対策は何ですか？",
    "quiz_a": "水域へ流入する栄養塩を削減する取り組みを継続すること。",
    "sent_at": "2026-12-24T11:57:14.883037+09:00",
+   "reviews": [],
+   "zotero": "Zoteroに登録"
+  },
+  {
+   "no": 9,
+   "id": "W3158112693",
+   "doi": "10.3390/agronomy11050903",
+   "url": "https://doi.org/10.3390/agronomy11050903",
+   "category": "teacher",
+   "title": "Organic Phosphorus Substantially Contributes to Crop Plant Nutrition in Soils with Low Phosphorus Availability",
+   "title_ja": "リン有効性の低い土壌において有機態リンは作物の栄養に大きく貢献する",
+   "quiz_q": "無機リン有効性が低い土壌で、主に加水分解されてオオムギに吸収された有機態リンは何ですか？",
+   "quiz_a": "NaHCO3画分中のフィチン酸様リン",
+   "sent_at": "2026-12-28T11:24:49.841093+09:00",
    "reviews": [],
    "zotero": "Zoteroに登録"
   }
