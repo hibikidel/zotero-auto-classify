@@ -1,5 +1,5 @@
 {
- "post_count": 11,
+ "post_count": 12,
  "sent": [
   {
    "no": 1,
@@ -102,7 +102,9 @@
    "quiz_q": "本研究のセンサーは、運動中にどの生体液をリアルタイムかつその場でモニタリングしましたか？",
    "quiz_a": "汗（発汗）",
    "sent_at": "2026-12-14T19:41:42.958850+09:00",
-   "reviews": []
+   "reviews": [
+    "2026-12-31T12:39:47.397006+09:00"
+   ]
   },
   {
    "no": 8,
@@ -155,8 +157,21 @@
    "quiz_a": "アンチストークス（青方シフト）発光",
    "sent_at": "2026-12-28T11:52:50.572053+09:00",
    "reviews": []
+  },
+  {
+   "no": 12,
+   "id": "W2809775581",
+   "doi": "10.1177/2472630318783948",
+   "url": "https://doi.org/10.1177/2472630318783948",
+   "category": "related",
+   "title": "Design, Fabrication, and Testing of a Microfluidic Device for Thermotaxis and Chemotaxis Assays of Sperm",
+   "title_ja": "精子の走温性と走化性を同時評価するマイクロ流体デバイスの開発",
+   "quiz_q": "マウス精子がより高感度に誘引されたのは、走化性と何を同時に組み合わせた条件か？",
+   "quiz_a": "走温性（温度勾配）",
+   "sent_at": "2026-12-31T12:39:48.110833+09:00",
+   "reviews": []
   }
  ],
  "authors": {},
- "last_command_id": "1585496172028629157"
+ "last_command_id": "1586939959791853662"
 }
